@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Funding Manager</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:#f1f5f9;color:#111;min-height:100vh}
+  :root{
+    --green:#16a34a;--green-light:#dcfce7;--red:#dc2626;--red-light:#fee2e2;
+    --gray:#6b7280;--border:#e2e8f0;--card:#fff;--accent:#22c55e;
+  }
+
+  /* ── Topbar ── */
+  .topbar{background:#0f172a;padding:12px 28px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.3)}
+  .topbar-brand{color:#fff;font-weight:800;font-size:17px;letter-spacing:-0.5px;display:flex;align-items:center;gap:8px}
+  .topbar-brand span{background:#22c55e;color:#fff;font-size:10px;padding:2px 7px;border-radius:99px;font-weight:700;letter-spacing:1px}
+  .topbar-info{color:#64748b;font-size:12px}
+  .topbar-info b{color:#22c55e;cursor:pointer}
+
+  /* ── Layout ── */
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 18px}
+
+  /* ── Page header ── */
+  .page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:26px;flex-wrap:wrap;gap:12px}
+  .page-title{font-size:32px;font-weight:800;letter-spacing:-1px;line-height:1}
+  .page-sub{color:#64748b;font-size:14px;margin-top:5px}
+
+  /* ── Tabs ── */
+  .tabs{display:flex;gap:4px;background:#e2e8f0;border-radius:10px;padding:4px;width:fit-content}
+  .tab{padding:8px 22px;border-radius:7px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:.15s;background:transparent;color:#64748b}
+  .tab.active{background:#fff;color:#111;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.1)}
+
+  /* ── KPI Grid ── */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+  .kpi{background:#fff;border-radius:14px;border:1.5px solid var(--border);padding:18px 20px}
+  .kpi-label{font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.8px;text-transform:uppercase;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .kpi-label i{font-size:18px;font-style:normal}
+  .kpi-value{font-size:26px;font-weight:800;letter-spacing:-1px}
+  .kpi-value.green{color:#16a34a}
+  .kpi-value.red{color:#dc2626}
+
+  /* ── 2-col grid ── */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+  .card{background:#fff;border-radius:14px;border:1.5px solid var(--border);padding:20px 22px}
+  .card-title{font-weight:700;font-size:15px;margin-bottom:3px}
+  .card-sub{font-size:12px;color:#94a3b8;margin-bottom:14px}
+
+  /* ── Chart container ── */
+  .chart-wrap{position:relative;height:200px}
+
+  /* ── Ranking ── */
+  .rank-row{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 14px;border-radius:10px;margin-bottom:7px;cursor:pointer;border:1.5px solid var(--border);background:#fafafa;transition:.15s}
+  .rank-row:hover{border-color:#22c55e;background:#f0fdf4}
+  .rank-row.active-firm{border-color:#22c55e;background:#f0fdf4}
+  .rank-name{font-weight:700;font-size:14px;margin-bottom:4px}
+  .rank-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#64748b}
+  .rank-meta b{color:#111}
+  .rank-profit{color:#16a34a;font-weight:800;font-size:15px;white-space:nowrap}
+
+  /* ── Firm active card ── */
+  .firm-card{background:#fff;border-radius:14px;border:1.5px solid var(--border);padding:18px 22px;margin-bottom:16px;border-left:5px solid #22c55e}
+  .firm-label{font-size:10px;font-weight:700;color:#94a3b8;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px}
+  .firm-name{font-weight:800;font-size:20px;margin-bottom:14px}
+  .firm-stats{display:flex;gap:36px;flex-wrap:wrap}
+  .firm-stat label{display:block;font-size:11px;color:#94a3b8;margin-bottom:2px}
+  .firm-stat span{font-size:18px;font-weight:700}
+  .firm-stat span.green{color:#16a34a}
+
+  /* ── Controls row ── */
+  .controls{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+  .controls-left{display:flex;gap:8px;flex-wrap:wrap}
+  .controls-right{display:flex;gap:8px}
+  select,input[type=text],input[type=date],input[type=number],textarea{
+    padding:8px 12px;border-radius:8px;border:1.5px solid var(--border);font-size:13px;background:#fff;
+    outline:none;font-family:inherit;transition:.15s;color:#111
+  }
+  select:focus,input:focus,textarea:focus{border-color:#22c55e}
+
+  /* ── Buttons ── */
+  .btn{padding:9px 18px;border-radius:9px;border:none;cursor:pointer;font-size:13px;font-weight:700;transition:.15s;font-family:inherit}
+  .btn-green{background:#22c55e;color:#fff}
+  .btn-green:hover{background:#16a34a}
+  .btn-red{background:#fee2e2;color:#b91c1c}
+  .btn-red:hover{background:#fecaca}
+  .btn-outline{background:#fff;border:1.5px solid var(--border);color:#374151}
+  .btn-outline:hover{background:#f9fafb}
+
+  /* ── Table ── */
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  thead tr{border-bottom:1.5px solid var(--border)}
+  th{text-align:left;padding:9px 12px;color:#94a3b8;font-weight:700;font-size:11px;letter-spacing:.6px;white-space:nowrap}
+  td{padding:11px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr:hover td{background:#f8fafc}
+  .badge{display:inline-block;font-size:11.5px;padding:3px 11px;border-radius:99px;font-weight:700;white-space:nowrap}
+  .badge-green{background:#dcfce7;color:#15803d}
+  .badge-red{background:#fee2e2;color:#b91c1c}
+  .amount-pos{color:#16a34a;font-weight:700}
+  .amount-neg{color:#dc2626;font-weight:700}
+  .actions-cell{display:flex;gap:6px}
+  .btn-icon{background:none;border:none;cursor:pointer;font-size:16px;padding:2px 4px;border-radius:5px;line-height:1;transition:.1s}
+  .btn-icon:hover{background:#f1f5f9}
+
+  /* ── Pagination ── */
+  .pagination{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+  .pagination span{font-size:13px;color:#64748b}
+  .pag-btns{display:flex;gap:8px}
+
+  /* ── Album ── */
+  .album-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:4px}
+  .album-thumb{width:140px;border-radius:10px;overflow:hidden;border:1.5px solid var(--border);background:#f8fafc;cursor:pointer}
+  .album-thumb img{width:100%;height:100px;object-fit:cover;display:block}
+  .album-thumb-pdf{height:100px;display:flex;align-items:center;justify-content:center;font-size:30px;background:#f1f5f9}
+  .album-info{padding:7px 9px}
+  .album-info b{display:block;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .album-info small{font-size:10px;color:#94a3b8}
+  .empty{color:#94a3b8;font-size:13px;padding:20px 0}
+
+  /* ── Modal ── */
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px}
+  .modal{background:#fff;border-radius:16px;padding:28px;width:540px;max-width:100%;max-height:90vh;overflow-y:auto;box-shadow:0 24px 64px rgba(0,0,0,.2)}
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+  .modal-title{font-size:18px;font-weight:800}
+  .modal-close{background:none;border:none;font-size:24px;cursor:pointer;color:#94a3b8;line-height:1;padding:0 4px}
+  .modal-close:hover{color:#111}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .form-full{grid-column:1/-1}
+  .form-group label{display:block;font-size:12px;font-weight:700;color:#374151;margin-bottom:5px}
+  .form-group input,.form-group select,.form-group textarea{width:100%}
+  .modal-footer{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}
+
+  /* ── Drop zone ── */
+  .dropzone{border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;cursor:pointer;color:#94a3b8;font-size:13px;transition:.15s;background:#f8fafc}
+  .dropzone:hover{border-color:#22c55e;background:#f0fdf4;color:#16a34a}
+  .preview-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .preview-item{position:relative;width:70px;height:70px}
+  .preview-item img{width:70px;height:70px;object-fit:cover;border-radius:8px;border:1.5px solid var(--border)}
+  .preview-item .remove-btn{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#ef4444;color:#fff;border:none;font-size:11px;cursor:pointer;line-height:18px;padding:0;text-align:center}
+  .preview-doc{width:70px;height:70px;background:#f1f5f9;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:22px;border:1.5px solid var(--border)}
+  .preview-doc span{font-size:9px;color:#64748b;margin-top:2px;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+
+  /* ── Lightbox ── */
+  .lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .lightbox img{max-width:90vw;max-height:90vh;border-radius:10px;box-shadow:0 10px 60px rgba(0,0,0,.5)}
+
+  /* ── Firm filter pills ── */
+  .firm-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .pill{padding:6px 14px;border-radius:99px;border:1.5px solid var(--border);background:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:.15s;color:#64748b}
+  .pill:hover{border-color:#22c55e;color:#16a34a}
+  .pill.active-pill{background:#111;color:#fff;border-color:#111}
+
+  /* ── Responsive ── */
+  @media(max-width:680px){
+    .kpi-grid{grid-template-columns:1fr 1fr}
+    .two-col{grid-template-columns:1fr}
+    .form-grid{grid-template-columns:1fr}
+    .rank-meta{gap:8px}
+    .firm-stats{gap:18px}
+  }
+  @media(max-width:420px){.kpi-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-brand">⚡ Funding Manager <span>PRO</span></div>
+  <div class="topbar-info">Tus datos se guardan automáticamente en el navegador</div>
+</div>
+
+<div class="wrap">
+
+  <!-- PAGE HEADER -->
+  <div class="page-header">
+    <div>
+      <div class="page-title">Funding Manager</div>
+      <div class="page-sub">Gestiona tus retiradas, costes y evidencias de fondeo.</div>
+    </div>
+    <button class="btn btn-outline" onclick="exportData()">📤 Exportar datos</button>
+  </div>
+
+  <!-- TABS -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:22px;flex-wrap:wrap;gap:10px">
+    <div class="tabs">
+      <button class="tab active" id="tab-resumen" onclick="switchTab('resumen')">Resumen</button>
+      <button class="tab" id="tab-empresas" onclick="switchTab('empresas')">Empresas</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <select id="date-filter" onchange="renderAll()" style="font-size:12px">
+        <option value="all">Todos los períodos</option>
+        <option value="thisMonth">Este mes</option>
+        <option value="lastMonth">Mes anterior</option>
+        <option value="thisYear">Este año</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- ═══ RESUMEN TAB ═══ -->
+  <div id="view-resumen">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="card-title">Evolución mensual</div>
+        <div class="card-sub">Retiradas vs. Costes de examen</div>
+        <div class="chart-wrap"><canvas id="chart-monthly"></canvas></div>
+      </div>
+      <div class="card" style="overflow:hidden">
+        <div class="card-title">Ranking de props</div>
+        <div class="card-sub">Orden por beneficio acumulado</div>
+        <div id="ranking-list" style="max-height:240px;overflow-y:auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ EMPRESAS TAB ═══ -->
+  <div id="view-empresas" style="display:none">
+    <div class="firm-pills" id="firm-pills"></div>
+    <div id="firm-active-card"></div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title" style="margin-bottom:3px">Distribución por empresa</div>
+      <div class="card-sub">Beneficio neto por prop firm</div>
+      <div class="chart-wrap"><canvas id="chart-firms"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ═══ MOVEMENTS CARD ═══ -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="controls">
+      <div>
+        <div style="font-weight:700;font-size:15px">Movimientos</div>
+        <div style="font-size:12px;color:#94a3b8">Listado manual paginado de retiradas y costes de examen.</div>
+      </div>
+      <div class="controls-right">
+        <button class="btn btn-red" id="btn-delete-sel" onclick="deleteSelected()" style="display:none">🗑 Eliminar selección</button>
+        <button class="btn btn-green" onclick="openModal()">＋ Nuevo movimiento</button>
+      </div>
+    </div>
+    <div class="controls-left" style="margin-bottom:14px">
+      <select id="filter-firm" onchange="renderTable()"><option value="">Todas las empresas</option></select>
+      <select id="filter-type" onchange="renderTable()">
+        <option value="">Todos los movimientos</option>
+        <option value="Retirada">Retiradas</option>
+        <option value="Coste de examen">Costes de examen</option>
+      </select>
+      <input type="text" id="filter-search" placeholder="🔍 Buscar..." oninput="renderTable()" style="min-width:160px"/>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="chk-all" onchange="toggleAll(this)"/></th>
+            <th>FECHA</th><th>EMPRESA</th><th>TIPO</th><th>SUBTIPO</th>
+            <th>IMPORTE</th><th>NOTAS</th><th>ACCIONES</th>
+          </tr>
+        </thead>
+        <tbody id="tbl-body"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <span id="pag-info"></span>
+      <div class="pag-btns">
+        <button class="btn btn-outline" onclick="changePage(-1)" id="btn-prev">Anterior</button>
+        <button class="btn btn-outline" onclick="changePage(1)" id="btn-next">Siguiente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ ALBUM ═══ -->
+  <div class="card">
+    <div class="card-title">Álbum de evidencias</div>
+    <div class="card-sub">Certificados de pago adjuntados a tus movimientos</div>
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <select id="album-firm" onchange="renderAlbum()"><option value="">Todos los movimientos</option></select>
+      <select id="album-type" onchange="renderAlbum()">
+        <option value="">Todos los archivos</option>
+        <option value="Retirada">Retiradas</option>
+        <option value="Coste de examen">Costes de examen</option>
+      </select>
+    </div>
+    <div id="album-grid" class="album-grid"></div>
+    <div id="album-count" style="font-size:12px;color:#94a3b8;margin-top:10px"></div>
+  </div>
+
+</div><!-- /wrap -->
+
+<!-- ═══ MODAL ═══ -->
+<div class="modal-overlay" id="modal-overlay" style="display:none" onclick="overlayClose(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title">Nuevo movimiento</div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Fecha *</label>
+        <input type="date" id="f-date"/>
+      </div>
+      <div class="form-group">
+        <label>Empresa *</label>
+        <select id="f-firm">
+          <option>TopStep</option><option>Apex Trader Funding</option><option>Tradeify</option>
+          <option>Lucid Trading</option><option>My Funded Futures</option><option>TradeDay</option>
+          <option>FTMO</option><option>Take Profit Trader</option><option>Otra</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Tipo *</label>
+        <select id="f-type" onchange="toggleSubtype()">
+          <option value="Retirada">Retirada</option>
+          <option value="Coste de examen">Coste de examen</option>
+        </select>
+      </div>
+      <div class="form-group" id="subtype-group">
+        <label>Subtipo</label>
+        <select id="f-subtype">
+          <option value="">—</option>
+          <option>Registro</option><option>Reset</option><option>Activación</option><option>Mensualidad</option><option>Otro</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Importe ($) *</label>
+        <input type="number" id="f-amount" placeholder="0.00" step="0.01" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Notas</label>
+        <input type="text" id="f-notes" placeholder="Opcional..."/>
+      </div>
+      <div class="form-group form-full">
+        <label>Certificados / Evidencias</label>
+        <div class="dropzone" onclick="document.getElementById('f-files').click()">
+          📎 Haz clic para subir imágenes o PDFs de certificados
+        </div>
+        <input type="file" id="f-files" multiple accept="image/*,application/pdf" style="display:none" onchange="handleFiles(event)"/>
+        <div class="preview-grid" id="preview-grid"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-green" onclick="saveMovement()" id="btn-save">Añadir movimiento</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" style="display:none" onclick="document.getElementById('lightbox').style.display='none'">
+  <img id="lightbox-img" src="" alt=""/>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+const FIRMS = ['TopStep','Apex Trader Funding','Tradeify','Lucid Trading','My Funded Futures','TradeDay','FTMO','Take Profit Trader','Otra'];
+const MONTHS = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+let movements = [];
+let editingId = null;
+let pendingFiles = []; // {name, dataUrl, type}
+let currentPage = 1;
+const PER_PAGE = 6;
+let currentTab = 'resumen';
+let activeFirm = null;
+let monthlyChart = null;
+let firmsChart = null;
+
+// ─── Persistence ─────────────────────────────────────────────────────────────
+function save(){try{localStorage.setItem('fm_movements',JSON.stringify(movements));}catch(e){}}
+function load(){
+  try{
+    const d=localStorage.getItem('fm_movements');
+    if(d){movements=JSON.parse(d);}
+    else{loadDemo();}
+  }catch(e){loadDemo();}
+}
+
+function loadDemo(){
+  const d=new Date();
+  const y=d.getFullYear();
+  movements=[
+    {id:uid(),date:`${y}-06-03`,firm:'Tradeify',type:'Coste de examen',subtype:'Registro',amount:-107.25,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-03`,firm:'Tradeify',type:'Coste de examen',subtype:'Registro',amount:-107.25,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-28`,firm:'Tradeify',type:'Retirada',subtype:'',amount:1978,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-17`,firm:'Tradeify',type:'Coste de examen',subtype:'Registro',amount:-165,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-17`,firm:'Tradeify',type:'Coste de examen',subtype:'Registro',amount:-165,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-15`,firm:'Tradeify',type:'Retirada',subtype:'',amount:1800,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-05`,firm:'Apex Trader Funding',type:'Coste de examen',subtype:'Registro',amount:-99,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-05`,firm:'Apex Trader Funding',type:'Coste de examen',subtype:'Registro',amount:-99,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-04`,firm:'Apex Trader Funding',type:'Coste de examen',subtype:'Registro',amount:-99,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-04`,firm:'Apex Trader Funding',type:'Coste de examen',subtype:'Registro',amount:-99,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-20`,firm:'Apex Trader Funding',type:'Retirada',subtype:'',amount:17218,notes:'',files:[]},
+    {id:uid(),date:`${y}-06-01`,firm:'TopStep',type:'Retirada',subtype:'',amount:21600,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-15`,firm:'TopStep',type:'Coste de examen',subtype:'Registro',amount:-4672,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-20`,firm:'Lucid Trading',type:'Retirada',subtype:'',amount:14936,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-18`,firm:'Lucid Trading',type:'Coste de examen',subtype:'Registro',amount:-1842,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-25`,firm:'My Funded Futures',type:'Retirada',subtype:'',amount:4568,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-20`,firm:'My Funded Futures',type:'Coste de examen',subtype:'Registro',amount:-1113.8,notes:'',files:[]},
+    {id:uid(),date:`${y}-05-10`,firm:'Take Profit Trader',type:'Retirada',subtype:'',amount:66020,notes:'',files:[]},
+  ];
+}
+
+// ─── Utils ───────────────────────────────────────────────────────────────────
+function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)}
+function fmt(n){return new Intl.NumberFormat('es-ES',{style:'currency',currency:'USD',minimumFractionDigits:2}).format(n??0)}
+function fmtDate(s){if(!s)return'';const[y,m,dd]=s.split('-');return`${dd} ${MONTHS[+m-1]} ${y}`}
+
+function statsFor(movs){
+  const ret=movs.filter(m=>m.type==='Retirada').reduce((s,m)=>s+m.amount,0);
+  const cost=movs.filter(m=>m.type==='Coste de examen').reduce((s,m)=>s+Math.abs(m.amount),0);
+  const ben=ret-cost;
+  const roi=cost>0?(ben/cost)*100:0;
+  const retArr=movs.filter(m=>m.type==='Retirada');
+  const costArr=movs.filter(m=>m.type==='Coste de examen');
+  const avgRet=retArr.length?ret/retArr.length:0;
+  const avgCost=costArr.length?cost/costArr.length:0;
+  return{ret,cost,ben,roi,avgRet,avgCost,retCount:retArr.length,costCount:costArr.length};
+}
+
+function filteredByDate(movs){
+  const f=document.getElementById('date-filter')?.value||'all';
+  if(f==='all')return movs;
+  const now=new Date();
+  return movs.filter(m=>{
+    const d=new Date(m.date);
+    if(f==='thisMonth')return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();
+    if(f==='lastMonth'){const lm=new Date(now.getFullYear(),now.getMonth()-1,1);return d.getMonth()===lm.getMonth()&&d.getFullYear()===lm.getFullYear();}
+    if(f==='thisYear')return d.getFullYear()===now.getFullYear();
+    return true;
+  });
+}
+
+function allFirms(){return[...new Set(movements.map(m=>m.firm))].sort()}
+
+// ─── Tab switching ────────────────────────────────────────────────────────────
+function switchTab(t){
+  currentTab=t;
+  document.getElementById('view-resumen').style.display=t==='resumen'?'':'none';
+  document.getElementById('view-empresas').style.display=t==='empresas'?'':'none';
+  document.getElementById('tab-resumen').classList.toggle('active',t==='resumen');
+  document.getElementById('tab-empresas').classList.toggle('active',t==='empresas');
+  renderAll();
+}
+
+// ─── Render everything ────────────────────────────────────────────────────────
+function renderAll(){
+  populateSelects();
+  renderKPIs();
+  renderMonthlyChart();
+  renderRanking();
+  renderFirmPills();
+  renderFirmCard();
+  renderFirmsChart();
+  renderTable();
+  renderAlbum();
+}
+
+function populateSelects(){
+  const firms=allFirms();
+  const selects=['filter-firm','album-firm','firm-pills'];
+  ['filter-firm','album-firm'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    const cur=el.value;
+    el.innerHTML='<option value="">Todas las empresas</option>';
+    firms.forEach(f=>{const o=document.createElement('option');o.value=f;o.textContent=f;el.appendChild(o);});
+    el.value=cur;
+  });
+}
+
+// ─── KPIs ─────────────────────────────────────────────────────────────────────
+function renderKPIs(){
+  const movs=filteredByDate(movements);
+  const s=statsFor(movs);
+  document.getElementById('kpi-grid').innerHTML=`
+    <div class="kpi"><div class="kpi-label">BENEFICIO TOTAL <i>💰</i></div><div class="kpi-value green">${fmt(s.ben)}</div></div>
+    <div class="kpi"><div class="kpi-label">RETIRADAS TOTALES <i>⬆️</i></div><div class="kpi-value green">${fmt(s.ret)}</div></div>
+    <div class="kpi"><div class="kpi-label">COSTE TOTAL EXÁMENES <i>⬇️</i></div><div class="kpi-value red">${fmt(s.cost)}</div></div>
+    <div class="kpi"><div class="kpi-label">ROI GLOBAL <i>🏆</i></div><div class="kpi-value ${s.roi>=0?'green':'red'}">${s.roi.toFixed(2)}%</div></div>
+  `;
+}
+
+// ─── Monthly chart ────────────────────────────────────────────────────────────
+function renderMonthlyChart(){
+  const movs=filteredByDate(movements);
+  const map={};
+  movs.forEach(m=>{
+    const d=new Date(m.date);
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if(!map[k])map[k]={label:MONTHS[d.getMonth()],ret:0,cost:0};
+    if(m.type==='Retirada')map[k].ret+=m.amount;
+    else map[k].cost+=Math.abs(m.amount);
+  });
+  const keys=Object.keys(map).sort().slice(-6);
+  const labels=keys.map(k=>map[k].label);
+  const rets=keys.map(k=>map[k].ret);
+  const costs=keys.map(k=>map[k].cost);
+  const bens=keys.map(k=>map[k].ret-map[k].cost);
+
+  const ctx=document.getElementById('chart-monthly').getContext('2d');
+  if(monthlyChart)monthlyChart.destroy();
+  monthlyChart=new Chart(ctx,{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Retiradas',data:rets,backgroundColor:'#22c55e',borderRadius:4},
+      {label:'Costes',data:costs,backgroundColor:'#ef4444',borderRadius:4},
+      {label:'Beneficio',data:bens,backgroundColor:'#3b82f6',borderRadius:4},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{font:{size:11},boxWidth:12}}},scales:{x:{grid:{display:false}},y:{grid:{color:'#f1f5f9'},ticks:{callback:v=>v>=1000?'$'+(v/1000).toFixed(0)+'k':'$'+v}}}}
+  });
+}
+
+// ─── Ranking ──────────────────────────────────────────────────────────────────
+function renderRanking(){
+  const movs=filteredByDate(movements);
+  const firms=allFirms();
+  const ranked=firms.map(f=>({firm:f,s:statsFor(movs.filter(m=>m.firm===f))})).sort((a,b)=>b.s.ben-a.s.ben);
+  const medals=['🥇','🥈','🥉'];
+  document.getElementById('ranking-list').innerHTML=ranked.map((r,i)=>`
+    <div class="rank-row${activeFirm===r.firm?' active-firm':''}" onclick="setActiveFirm('${r.firm}')">
+      <div>
+        <div class="rank-name">${medals[i]||'#'+(i+1)} ${r.firm}</div>
+        <div class="rank-meta">
+          <span>Retiradas <b>${fmt(r.s.ret)}</b></span>
+          <span>Costes <b>${fmt(r.s.cost)}</b></span>
+          <span>Media ret. <b>${fmt(r.s.avgRet)}</b></span>
+          <span>Media exam. <b>${fmt(r.s.avgCost)}</b></span>
+        </div>
+      </div>
+      <span class="rank-profit">+${fmt(r.s.ben)}</span>
+    </div>
+  `).join('')||'<p class="empty">Sin datos aún.</p>';
+}
+
+// ─── Firm pills ────────────────────────────────────────────────────────────────
+function renderFirmPills(){
+  const firms=allFirms();
+  document.getElementById('firm-pills').innerHTML=
+    `<div class="pill${!activeFirm?' active-pill':''}" onclick="setActiveFirm(null)">Todas</div>`+
+    firms.map(f=>`<div class="pill${activeFirm===f?' active-pill':''}" onclick="setActiveFirm('${f}')">${f}</div>`).join('');
+}
+
+function setActiveFirm(f){
+  activeFirm=f;
+  renderRanking();
+  renderFirmPills();
+  renderFirmCard();
+  // also filter table
+  const el=document.getElementById('filter-firm');
+  if(el){el.value=f||'';renderTable();}
+}
+
+// ─── Firm active card ─────────────────────────────────────────────────────────
+function renderFirmCard(){
+  const el=document.getElementById('firm-active-card');
+  if(!activeFirm){el.innerHTML='';return;}
+  const movs=filteredByDate(movements).filter(m=>m.firm===activeFirm);
+  const s=statsFor(movs);
+  el.innerHTML=`
+    <div class="firm-card">
+      <div class="firm-label">Empresa activa</div>
+      <div class="firm-name">${activeFirm}</div>
+      <div class="firm-stats">
+        <div class="firm-stat"><label>Beneficio</label><span class="green">${fmt(s.ben)}</span></div>
+        <div class="firm-stat"><label>Retiradas</label><span>${fmt(s.ret)}</span></div>
+        <div class="firm-stat"><label>Coste exámenes</label><span>${fmt(s.cost)}</span></div>
+        <div class="firm-stat"><label>ROI</label><span class="${s.roi>=0?'green':''}">${s.roi.toFixed(2)}%</span></div>
+        <div class="firm-stat"><label>Nº retiradas</label><span>${s.retCount}</span></div>
+        <div class="firm-stat"><label>Nº cuentas</label><span>${s.costCount}</span></div>
+        <div class="firm-stat"><label>Media retirada</label><span>${fmt(s.avgRet)}</span></div>
+        <div class="firm-stat"><label>Media examen</label><span>${fmt(s.avgCost)}</span></div>
+      </div>
+    </div>`;
+}
+
+// ─── Firms bar chart ──────────────────────────────────────────────────────────
+function renderFirmsChart(){
+  const movs=filteredByDate(movements);
+  const firms=allFirms();
+  const bens=firms.map(f=>statsFor(movs.filter(m=>m.firm===f)).ben);
+  const colors=firms.map((_,i)=>`hsl(${(i*47)%360},65%,52%)`);
+  const ctx=document.getElementById('chart-firms').getContext('2d');
+  if(firmsChart)firmsChart.destroy();
+  firmsChart=new Chart(ctx,{
+    type:'bar',
+    data:{labels:firms,datasets:[{label:'Beneficio neto',data:bens,backgroundColor:colors,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'#f1f5f9'},ticks:{callback:v=>'$'+(v>=1000?(v/1000).toFixed(0)+'k':v)}}}}
+  });
+}
+
+// ─── Table ────────────────────────────────────────────────────────────────────
+let filteredMovements=[];
+
+function renderTable(){
+  const firmF=document.getElementById('filter-firm')?.value||'';
+  const typeF=document.getElementById('filter-type')?.value||'';
+  const search=(document.getElementById('filter-search')?.value||'').toLowerCase();
+
+  filteredMovements=filteredByDate(movements)
+    .filter(m=>!firmF||m.firm===firmF)
+    .filter(m=>!typeF||m.type===typeF)
+    .filter(m=>!search||m.firm.toLowerCase().includes(search)||m.type.toLowerCase().includes(search)||(m.notes||'').toLowerCase().includes(search))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+
+  const total=filteredMovements.length;
+  const totalPages=Math.max(1,Math.ceil(total/PER_PAGE));
+  if(currentPage>totalPages)currentPage=totalPages;
+  const start=(currentPage-1)*PER_PAGE;
+  const page=filteredMovements.slice(start,start+PER_PAGE);
+
+  const tbody=document.getElementById('tbl-body');
+  tbody.innerHTML=page.map(m=>`
+    <tr>
+      <td><input type="checkbox" class="row-chk" data-id="${m.id}" onchange="updateDeleteBtn()"/></td>
+      <td>${fmtDate(m.date)}</td>
+      <td style="font-weight:600">${m.firm}</td>
+      <td><span class="badge ${m.type==='Retirada'?'badge-green':'badge-red'}">${m.type}</span></td>
+      <td style="color:#94a3b8">${m.subtype||'—'}</td>
+      <td class="${m.amount>=0?'amount-pos':'amount-neg'}">${m.amount>=0?'+':''}${fmt(m.amount)}</td>
+      <td style="color:#94a3b8;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.notes||'—'}</td>
+      <td><div class="actions-cell">
+        <button class="btn-icon" onclick="editMovement('${m.id}')" title="Editar">✏️</button>
+        <button class="btn-icon" onclick="deleteOne('${m.id}')" title="Eliminar">🗑️</button>
+        ${m.files&&m.files.length?`<button class="btn-icon" onclick="showFiles('${m.id}')" title="Ver archivos">📎${m.files.length}</button>`:''}
+      </div></td>
+    </tr>
+  `).join('')||'<tr><td colspan="8" style="padding:24px;text-align:center;color:#94a3b8">Sin movimientos. Añade el primero →</td></tr>';
+
+  document.getElementById('pag-info').textContent=`Página ${currentPage} de ${totalPages} · ${total} registros`;
+  document.getElementById('btn-prev').disabled=currentPage<=1;
+  document.getElementById('btn-next').disabled=currentPage>=totalPages;
+  document.getElementById('chk-all').checked=false;
+}
+
+function changePage(dir){currentPage+=dir;renderTable();}
+function toggleAll(chk){document.querySelectorAll('.row-chk').forEach(c=>c.checked=chk.checked);updateDeleteBtn();}
+function updateDeleteBtn(){
+  const any=document.querySelectorAll('.row-chk:checked').length>0;
+  document.getElementById('btn-delete-sel').style.display=any?'':'none';
+}
+function deleteSelected(){
+  const ids=[...document.querySelectorAll('.row-chk:checked')].map(c=>c.dataset.id);
+  movements=movements.filter(m=>!ids.includes(m.id));
+  save();renderAll();
+}
+function deleteOne(id){
+  if(!confirm('¿Eliminar este movimiento?'))return;
+  movements=movements.filter(m=>m.id!==id);
+  save();renderAll();
+}
+
+// ─── Album ────────────────────────────────────────────────────────────────────
+function renderAlbum(){
+  const firmF=document.getElementById('album-firm')?.value||'';
+  const typeF=document.getElementById('album-type')?.value||'';
+  const all=movements
+    .filter(m=>!firmF||m.firm===firmF)
+    .filter(m=>!typeF||m.type===typeF)
+    .flatMap(m=>(m.files||[]).map(f=>({...f,firm:m.firm,date:m.date,type:m.type})));
+
+  const grid=document.getElementById('album-grid');
+  grid.innerHTML=all.map((f,i)=>`
+    <div class="album-thumb">
+      ${f.type&&f.type.startsWith('image')
+        ?`<img src="${f.dataUrl}" alt="${f.name}" onclick="openLightbox('${f.dataUrl}')" style="cursor:zoom-in"/>`
+        :`<div class="album-thumb-pdf">📄</div>`}
+      <div class="album-info"><b>${f.firm}</b><small>${fmtDate(f.date)} · ${f.type}</small></div>
+    </div>
+  `).join('')||'<p class="empty">Sin evidencias adjuntas aún.</p>';
+  document.getElementById('album-count').textContent=all.length?`${all.length} archivo(s) · Página 1 de 1`:'';
+}
+
+function openLightbox(src){
+  document.getElementById('lightbox-img').src=src;
+  document.getElementById('lightbox').style.display='flex';
+}
+
+function showFiles(id){
+  const m=movements.find(mv=>mv.id===id);
+  if(!m||!m.files.length)return;
+  const f=m.files[0];
+  if(f.type&&f.type.startsWith('image'))openLightbox(f.dataUrl);
+}
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+function openModal(id){
+  editingId=id||null;
+  pendingFiles=[];
+  document.getElementById('preview-grid').innerHTML='';
+  document.getElementById('modal-title').textContent=id?'Editar movimiento':'Nuevo movimiento';
+  document.getElementById('btn-save').textContent=id?'Guardar cambios':'Añadir movimiento';
+
+  const today=new Date().toISOString().slice(0,10);
+  if(id){
+    const m=movements.find(mv=>mv.id===id);
+    document.getElementById('f-date').value=m.date;
+    document.getElementById('f-firm').value=m.firm;
+    document.getElementById('f-type').value=m.type;
+    document.getElementById('f-subtype').value=m.subtype||'';
+    document.getElementById('f-amount').value=Math.abs(m.amount);
+    document.getElementById('f-notes').value=m.notes||'';
+    pendingFiles=[...(m.files||[])];
+    renderPreviews();
+  } else {
+    document.getElementById('f-date').value=today;
+    document.getElementById('f-firm').value='TopStep';
+    document.getElementById('f-type').value='Retirada';
+    document.getElementById('f-subtype').value='';
+    document.getElementById('f-amount').value='';
+    document.getElementById('f-notes').value='';
+  }
+  toggleSubtype();
+  document.getElementById('modal-overlay').style.display='flex';
+}
+
+function editMovement(id){openModal(id);}
+
+function closeModal(){document.getElementById('modal-overlay').style.display='none';pendingFiles=[];editingId=null;}
+function overlayClose(e){if(e.target===document.getElementById('modal-overlay'))closeModal();}
+function toggleSubtype(){
+  const t=document.getElementById('f-type').value;
+  document.getElementById('subtype-group').style.display=t==='Coste de examen'?'':'none';
+}
+
+function handleFiles(e){
+  Array.from(e.target.files).forEach(file=>{
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      pendingFiles.push({name:file.name,dataUrl:ev.target.result,type:file.type});
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+  e.target.value='';
+}
+
+function renderPreviews(){
+  document.getElementById('preview-grid').innerHTML=pendingFiles.map((f,i)=>`
+    <div class="preview-item">
+      ${f.type&&f.type.startsWith('image')
+        ?`<img src="${f.dataUrl}" alt="${f.name}"/>`
+        :`<div class="preview-doc">📄<span>${f.name}</span></div>`}
+      <button class="remove-btn" onclick="removeFile(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function removeFile(i){pendingFiles.splice(i,1);renderPreviews();}
+
+function saveMovement(){
+  const date=document.getElementById('f-date').value;
+  const firm=document.getElementById('f-firm').value;
+  const type=document.getElementById('f-type').value;
+  const subtype=document.getElementById('f-subtype').value;
+  const rawAmt=parseFloat(document.getElementById('f-amount').value);
+  const notes=document.getElementById('f-notes').value;
+
+  if(!date||!firm||!type||isNaN(rawAmt)||rawAmt<=0){
+    alert('Por favor rellena fecha, empresa, tipo e importe.');return;
+  }
+  const amount=type==='Coste de examen'?-Math.abs(rawAmt):Math.abs(rawAmt);
+
+  if(editingId){
+    const idx=movements.findIndex(m=>m.id===editingId);
+    if(idx>=0)movements[idx]={...movements[idx],date,firm,type,subtype,amount,notes,files:[...pendingFiles]};
+  } else {
+    movements.unshift({id:uid(),date,firm,type,subtype,amount,notes,files:[...pendingFiles]});
+  }
+  save();closeModal();renderAll();
+}
+
+// ─── Export ───────────────────────────────────────────────────────────────────
+function exportData(){
+  const data=JSON.stringify(movements,null,2);
+  const blob=new Blob([data],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='funding-manager-backup.json';
+  a.click();
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+load();
+renderAll();
+</script>
+</body>
+</html>
